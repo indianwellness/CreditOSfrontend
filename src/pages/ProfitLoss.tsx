@@ -1,6 +1,5 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 
 type RawItem = Record<string, unknown>
 
@@ -191,10 +190,6 @@ function ReportSection({
   )
 }
 
-function ExportIcon() {
-  return <span aria-hidden="true">↓</span>
-}
-
 export default function ProfitLoss() {
   const [report, setReport] = useState<ProfitLossData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -236,22 +231,10 @@ export default function ProfitLoss() {
     return () => { active = false }
   }, [])
 
-  const tradingIncome = useMemo(
-    () => normalizeItems(report?.trading?.income),
-    [report]
-  )
-  const tradingExpense = useMemo(
-    () => normalizeItems(report?.trading?.expense),
-    [report]
-  )
-  const indirectIncome = useMemo(
-    () => normalizeItems(report?.indirect?.income),
-    [report]
-  )
-  const indirectExpense = useMemo(
-    () => normalizeItems(report?.indirect?.expense),
-    [report]
-  )
+  const tradingIncome = useMemo(() => normalizeItems(report?.trading?.income), [report])
+  const tradingExpense = useMemo(() => normalizeItems(report?.trading?.expense), [report])
+  const indirectIncome = useMemo(() => normalizeItems(report?.indirect?.income), [report])
+  const indirectExpense = useMemo(() => normalizeItems(report?.indirect?.expense), [report])
 
   function downloadCSV() {
     if (!report) return
@@ -315,183 +298,75 @@ export default function ProfitLoss() {
     )
   }
 
+  const printSections: [string, ReportItem[]][] = [
+    ['TRADING INCOME', tradingIncome],
+    ['TRADING EXPENSES', tradingExpense],
+    ['INDIRECT INCOME', indirectIncome],
+    ['INDIRECT EXPENSES', indirectExpense],
+  ]
+
   return (
     <>
       <main className="pl-page">
         <style>{`
           .pl-page {
-            width: 100%;
-            min-height: 100vh;
-            padding: 38px 24px 55px;
-            background: #f1eff4;
-            color: #292638;
-            font-family: inherit;
-            box-sizing: border-box;
+            width:100%; min-height:100vh; padding:38px 24px 55px;
+            background:#f1eff4; color:#292638; font-family:inherit; box-sizing:border-box;
           }
-          .pl-page * { box-sizing: border-box; }
-          .pl-container { max-width: 1250px; width: 100%; margin: auto; }
-
-          .pl-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 20px;
-            margin-bottom: 28px;
-          }
-          .pl-eyebrow {
-            color: #c02675;
-            font-size: 12px;
-            font-weight: 800;
-            letter-spacing: 1.7px;
-            text-transform: uppercase;
-            margin-bottom: 10px;
-          }
-          .pl-title {
-            font-size: clamp(29px, 3vw, 37px);
-            font-weight: 800;
-            letter-spacing: -1.2px;
-            margin: 0 0 9px;
-          }
-          .pl-company { color: #565365; font-size: 15px; font-weight: 650; }
-          .pl-date { color: #777487; font-size: 14px; margin-top: 8px; }
-
-          .pl-export-wrap { position: relative; z-index: 20; }
-          .pl-export-button {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            border: 0;
-            border-radius: 10px;
-            padding: 13px 19px;
-            background: #c02675;
-            color: white;
-            font-weight: 750;
-            font-size: 14px;
-            cursor: pointer;
-            box-shadow: 0 5px 14px rgba(192,38,117,.2);
-          }
-          .pl-export-button:hover { background: #a91d64; }
-          .pl-export-menu {
-            position: absolute;
-            right: 0;
-            top: calc(100% + 9px);
-            width: 195px;
-            background: white;
-            border: 1px solid #e6e2eb;
-            border-radius: 12px;
-            padding: 6px;
-            box-shadow: 0 12px 30px rgba(30,25,45,.15);
-          }
-          .pl-export-menu button {
-            display: block;
-            width: 100%;
-            border: 0;
-            background: transparent;
-            padding: 13px;
-            text-align: left;
-            color: #353342;
-            border-radius: 8px;
-            font-size: 14px;
-            cursor: pointer;
-          }
-          .pl-export-menu button:hover { background: #fbedf4; color: #a91d64; }
-
-          .pl-summary {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0,1fr));
-            gap: 16px;
-            margin-bottom: 23px;
-          }
-          .pl-summary-card {
-            background: white;
-            border: 2px solid #e5e1ea;
-            border-radius: 16px;
-            padding: 21px;
-            min-width: 0;
-            box-shadow: 0 5px 18px rgba(40,30,60,.045);
-            transition: border-color .22s ease, transform .22s ease, box-shadow .22s ease;
-          }
-          .pl-summary-card:hover {
-            border-color: #c02675;
-            transform: translateY(-4px);
-            box-shadow: 0 12px 25px rgba(192,38,117,.16);
-          }
+          .pl-page * { box-sizing:border-box; }
+          .pl-container { max-width:1250px; width:100%; margin:auto; }
+          .pl-header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:28px; }
+          .pl-eyebrow { color:#c02675; font-size:12px; font-weight:800; letter-spacing:1.7px; text-transform:uppercase; margin-bottom:10px; }
+          .pl-title { font-size:clamp(29px,3vw,37px); font-weight:800; letter-spacing:-1.2px; margin:0 0 9px; }
+          .pl-company { color:#565365; font-size:15px; font-weight:650; }
+          .pl-date { color:#777487; font-size:14px; margin-top:8px; }
+          .pl-export-wrap { position:relative; z-index:20; }
+          .pl-export-button { display:flex; align-items:center; gap:10px; border:0; border-radius:10px; padding:13px 19px; background:#c02675; color:white; font-weight:750; font-size:14px; cursor:pointer; box-shadow:0 5px 14px rgba(192,38,117,.2); }
+          .pl-export-button:hover { background:#a91d64; }
+          .pl-export-menu { position:absolute; right:0; top:calc(100% + 9px); width:195px; background:white; border:1px solid #e6e2eb; border-radius:12px; padding:6px; box-shadow:0 12px 30px rgba(30,25,45,.15); }
+          .pl-export-menu button { display:block; width:100%; border:0; background:transparent; padding:13px; text-align:left; color:#353342; border-radius:8px; font-size:14px; cursor:pointer; }
+          .pl-export-menu button:hover { background:#fbedf4; color:#a91d64; }
+          .pl-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:23px; }
+          .pl-summary-card { background:white; border:2px solid #e5e1ea; border-radius:16px; padding:21px; min-width:0; box-shadow:0 5px 18px rgba(40,30,60,.045); transition:border-color .22s ease,transform .22s ease,box-shadow .22s ease; }
+          .pl-summary-card:hover { border-color:#c02675; transform:translateY(-4px); box-shadow:0 12px 25px rgba(192,38,117,.16); }
           .pl-card-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:17px; }
           .pl-label { color:#666276; font-size:13px; font-weight:700; }
-          .pl-icon {
-            width:36px; height:36px; display:grid; place-items:center;
-            border-radius:11px; color:#b52270; background:#fceaf3; font-size:19px; font-weight:800;
-          }
+          .pl-icon { width:36px; height:36px; display:grid; place-items:center; border-radius:11px; color:#b52270; background:#fceaf3; font-size:19px; font-weight:800; }
           .pl-value { font-size:clamp(17px,1.6vw,23px); font-weight:850; letter-spacing:-.5px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
           .pl-description { display:flex; align-items:center; gap:8px; color:#858194; font-size:11px; margin-top:14px; }
           .pl-dot { width:7px; height:7px; flex-shrink:0; border-radius:50%; background:#c02675; }
           .pl-summary-card.net .pl-value { color:#16836b; }
           .pl-summary-card.expense .pl-value { color:#b54747; }
-
           .pl-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start; }
-          .pl-panel {
-            background:white; border:1px solid #e5e1ea; border-radius:16px;
-            padding:22px; min-width:0; box-shadow:0 5px 18px rgba(40,30,60,.04);
-          }
+          .pl-panel { background:white; border:1px solid #e5e1ea; border-radius:16px; padding:22px; min-width:0; box-shadow:0 5px 18px rgba(40,30,60,.04); }
           .pl-panel-title { font-size:19px; font-weight:800; margin:0 0 18px; display:flex; align-items:center; gap:10px; }
           .pl-panel-title span { width:9px; height:9px; border-radius:50%; background:#c02675; }
           .pl-section { border:1px solid #eae6ed; border-radius:12px; overflow:hidden; margin-bottom:14px; }
-          .pl-section-heading {
-            width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px;
-            border:0; background:#f8f4f7; padding:14px; cursor:pointer; text-align:left;
-            color:#343242; font-size:13px; font-weight:800;
-          }
+          .pl-section-heading { width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; border:0; background:#f8f4f7; padding:14px; cursor:pointer; text-align:left; color:#343242; font-size:13px; font-weight:800; }
           .pl-section-total { display:flex; align-items:center; gap:12px; white-space:nowrap; }
           .pl-section-total b { color:#c02675; font-size:18px; }
           .pl-items { padding:6px 12px; }
-          .pl-row {
-            min-height:43px; display:flex; justify-content:space-between; align-items:center;
-            gap:12px; border-bottom:1px solid #efedf1; font-size:12px;
-          }
+          .pl-row { min-height:43px; display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid #efedf1; font-size:12px; }
           .pl-row-name { display:flex; align-items:center; gap:8px; min-width:0; color:#565365; }
           .pl-row-name > span:last-child { overflow-wrap:anywhere; }
           .pl-row strong { white-space:nowrap; color:#343242; font-variant-numeric:tabular-nums; }
-          .pl-expand {
-            width:21px; height:21px; flex-shrink:0; border:1px solid #e9c5d9;
-            border-radius:6px; background:#fff7fb; color:#c02675; cursor:pointer;
-          }
+          .pl-expand { width:21px; height:21px; flex-shrink:0; border:1px solid #e9c5d9; border-radius:6px; background:#fff7fb; color:#c02675; cursor:pointer; }
           .pl-placeholder { width:21px; flex-shrink:0; }
           .pl-empty { color:#858194; font-size:13px; padding:8px; }
-          .pl-note {
-            margin-top:20px; padding:15px 17px; background:#fff5fa;
-            border-left:3px solid #c02675; border-radius:9px;
-            color:#6f5263; font-size:13px; line-height:1.6;
-          }
-
+          .pl-note { margin-top:20px; padding:15px 17px; background:#fff5fa; border-left:3px solid #c02675; border-radius:9px; color:#6f5263; font-size:13px; line-height:1.6; }
           .pl-message { min-height:55vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#777487; padding:25px; }
           .pl-message h3 { color:#292638; }
           .pl-loader { width:36px; height:36px; border:3px solid #f2d6e5; border-top-color:#c02675; border-radius:50%; animation:pl-spin .8s linear infinite; }
           @keyframes pl-spin { to { transform:rotate(360deg); } }
           .pl-retry { border:0; background:#c02675; color:white; padding:12px 20px; border-radius:9px; cursor:pointer; font-weight:700; }
-
-          @media(max-width:1000px) {
-            .pl-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
-          }
-          @media(max-width:750px) {
-            .pl-layout { grid-template-columns:1fr; }
-          }
-          @media(max-width:600px) {
-            .pl-page { padding:24px 14px 40px; }
-            .pl-header { flex-direction:column; }
-            .pl-summary { grid-template-columns:1fr; }
-            .pl-panel { padding:15px; }
-          }
-
+          @media(max-width:1000px) { .pl-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+          @media(max-width:750px) { .pl-layout { grid-template-columns:1fr; } }
+          @media(max-width:600px) { .pl-page { padding:24px 14px 40px; } .pl-header { flex-direction:column; } .pl-summary { grid-template-columns:1fr; } .pl-panel { padding:15px; } }
           @media print {
             @page { size:A4; margin:13mm; }
             body * { visibility:hidden !important; }
-            .pl-print-document, .pl-print-document * { visibility:visible !important; }
-            .pl-print-document {
-              display:block !important; position:absolute !important;
-              left:0 !important; top:0 !important; width:100% !important;
-              color:#292638 !important; background:white !important;
-              font-family:Arial,sans-serif !important;
-            }
+            .pl-print-document,.pl-print-document * { visibility:visible !important; }
+            .pl-print-document { display:block !important; position:absolute !important; left:0 !important; top:0 !important; width:100% !important; color:#292638 !important; background:white !important; font-family:Arial,sans-serif !important; }
             .pl-print-header { border-bottom:3px solid #c02675; padding-bottom:14px; margin-bottom:18px; }
             .pl-print-brand { color:#c02675; font-size:11px; font-weight:800; letter-spacing:2px; margin-bottom:9px; }
             .pl-print-title { font-size:26px; font-weight:800; margin:0 0 6px; }
@@ -501,7 +376,7 @@ export default function ProfitLoss() {
             .pl-print-card small { display:block; color:#666; font-size:9px; margin-bottom:6px; }
             .pl-print-card strong { font-size:11px; overflow-wrap:anywhere; }
             .pl-print-columns { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
-            .pl-print-section { border:1px solid #ddd; border-radius:6px; overflow:hidden; }
+            .pl-print-section { border:1px solid #ddd; border-radius:6px; overflow:hidden; break-inside:avoid; }
             .pl-print-section-title { padding:9px; background:#fbedf4 !important; color:#a91d64 !important; font-size:12px; font-weight:800; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
             .pl-print-row { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-bottom:1px solid #eee; font-size:9px; break-inside:avoid; }
             .pl-print-row strong { white-space:nowrap; }
@@ -526,7 +401,7 @@ export default function ProfitLoss() {
                 type="button"
                 onClick={() => setExportOpen(!exportOpen)}
               >
-                 Export 
+                Export
               </button>
               {exportOpen && (
                 <div className="pl-export-menu">
@@ -570,7 +445,7 @@ export default function ProfitLoss() {
         </div>
       </main>
 
-      <div className="pl-print-document" style={{ display:'none' }}>
+      <div className="pl-print-document" style={{ display: 'none' }}>
         <div className="pl-print-header">
           <div className="pl-print-brand">CREDIT OS</div>
           <h1 className="pl-print-title">Profit &amp; Loss Statement</h1>
@@ -579,6 +454,7 @@ export default function ProfitLoss() {
             Period: {displayDate(report.from)} – {displayDate(report.to)}
           </div>
         </div>
+
         <div className="pl-print-summary">
           {[
             ['Gross Profit', report.gross_profit],
@@ -592,16 +468,12 @@ export default function ProfitLoss() {
             </div>
           ))}
         </div>
+
         <div className="pl-print-columns">
-          {[
-            ['TRADING INCOME', tradingIncome],
-            ['TRADING EXPENSES', tradingExpense],
-            ['INDIRECT INCOME', indirectIncome],
-            ['INDIRECT EXPENSES', indirectExpense],
-          ].map(([title, items]) => (
-            <section className="pl-print-section" key={String(title)}>
+          {printSections.map(([title, items]) => (
+            <section className="pl-print-section" key={title}>
               <div className="pl-print-section-title">{title}</div>
-              {(items as ReportItem[]).map((item, index) => (
+              {items.map((item, index) => (
                 <div key={`${item.name}-${index}`}>
                   <div className="pl-print-row">
                     <span>{item.name}</span>
@@ -609,7 +481,7 @@ export default function ProfitLoss() {
                   </div>
                   {item.children.map((child, childIndex) => (
                     <div className="pl-print-row" key={`${child.name}-${childIndex}`}>
-                      <span style={{ paddingLeft:15 }}>{child.name}</span>
+                      <span style={{ paddingLeft: 15 }}>{child.name}</span>
                       <strong>{formatINR(child.amount)}</strong>
                     </div>
                   ))}
@@ -618,6 +490,7 @@ export default function ProfitLoss() {
             </section>
           ))}
         </div>
+
         <div className="pl-print-note">
           This statement reflects the data available in the saved financial report.
         </div>
