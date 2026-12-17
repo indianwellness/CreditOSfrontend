@@ -85,8 +85,8 @@ function Modal({ state, close, ui }: { state: NonNullable<ModalState>; close: ()
       <button className="btn p" style={{ width: '100%' }} type="submit">Log in</button></form>)
   } else if (state.kind === 'start') {
     title = 'How would you like to start?'
-    body = (<div className="choices"><Link className="choice" to="/msme-financial-health" onClick={close}><b>I run a business</b><span>Understand your financial health and explore loans.</span></Link>
-      <Link className="choice" to="/partner-with-us" onClick={close}><b>I represent a bank or NBFC</b><span>Access structured financial information and MSME customers.</span></Link></div>)
+    body = (<div className="choices"><Link className="choice" to="/register/business" onClick={close}><b>I run a business</b><span>Understand your financial health and explore loans.</span></Link>
+      <Link className="choice" to="/register/lender" onClick={close}><b>I represent a bank or NBFC</b><span>Access structured financial information and MSME customers.</span></Link></div>)
   } else if (state.kind === 'enquiry') {
     title = 'Talk to Credit OS'
     body = (<form onSubmit={done('Thanks. Your sample enquiry was recorded.')}><p className="mp">Tell us a little about you and we will follow up.</p><Fld l="Name" /><Fld l="Organisation" /><Fld l="Email" t="email" />
@@ -173,7 +173,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const close = useCallback(() => setModal(null), [])
   const ui: UI = { open: (kind, data) => setModal({ kind, data }), toast: setMsg }
   const links = ROUTES.map(r => <NavLink key={r.path} to={r.path} end className={({ isActive }) => (isActive ? 'active' : '')}>{r.label}</NavLink>)
-  const auth = (<><button className="btn s" onClick={() => ui.open('login')}>Login</button><button className="btn p" onClick={() => ui.open('start')}>Get Started</button></>)
+  const auth = (<><Link className="btn s" to="/login">Login</Link><button className="btn p" onClick={() => ui.open('start')}>Get Started</button></>)
   return (
     <Ctx.Provider value={ui}>
       <div className="prog" ref={bar} aria-hidden="true" />
@@ -264,30 +264,99 @@ export function LineChart({ a, b }: { a: number[]; b?: number[] }) {
   )
 }
 
-export function Dash({ title, kpis, bars, note = 'Illustrative sample data' }: { title: string; kpis: [string, string][]; bars: number[]; note?: string }) {
+
+
+export function Dash({
+  title,
+  kpis,
+  bars = [35, 52, 45, 68, 60, 82],
+  note = 'Illustrative sample data'
+}: {
+  title: string
+  kpis: [string, string][]
+  bars?: number[]
+  note?: string
+}) {
+  // NEW: Define tab state
   const [tab, setTab] = useState(0)
+
   const tabs = ['Overview', 'Statements', 'Lenders']
-  const series = [bars, [...bars].reverse(), bars.map((v, i) => Math.min(95, Math.round(v * 0.7) + ((i * 13) % 17) + 10))]
-  const prev = series[tab].map((v, i) => Math.max(8, Math.min(95, v - 12 + ((i * 7) % 11))))
+
+ const series = [
+  bars,
+  [...bars].reverse(),
+  bars.map((v, i) =>
+    Math.min(95, Math.round(v * 0.7) + ((i * 13) % 17) + 10)
+  )
+]
+
+  const prev = series[tab].map((v, i) =>
+    Math.max(8, Math.min(95, v - 12 + ((i * 7) % 11)))
+  )
+
   const rowSets: [string, string][][] = [
     [['Tally data synced', 'Ready'], ['Statements generated', 'Ready'], ['Consent recorded', 'Authorised']],
     [['Balance Sheet', 'Standardised'], ['Profit and Loss', 'Standardised'], ['Cash Flow', 'Standardised']],
-    [['Working capital', 'Match found'], ['Term loan', 'Match found'], ['Asset financing', 'Reviewing']]]
+    [['Working capital', 'Match found'], ['Term loan', 'Match found'], ['Asset financing', 'Reviewing']]
+  ]
+
   return (
     <div className="win">
-      <div className="winbar"><span className="dots"><i /><i /><i /></span><b>{title}</b><em>{note}</em></div>
-      <div className="tabs" role="tablist">{tabs.map((t, i) => <button key={t} role="tab" aria-selected={tab === i} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>)}</div>
+      <div className="winbar">
+        <span className="dots"><i /><i /><i /></span>
+        <b>{title}</b>
+        <em>{note}</em>
+      </div>
+
+      <div className="tabs" role="tablist">
+        {tabs.map((t, i) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === i}
+            className={tab === i ? 'on' : ''}
+            onClick={() => setTab(i)}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
       <div className="winbody">
-        <div className="kpis">{kpis.map(([l, v]) => <div className="kpi" key={l}><small>{l}</small><b><CountUp value={v} /></b></div>)}</div>
+        <div className="kpis">
+          {kpis.map(([l, v]) => (
+            <div className="kpi" key={l}>
+              <small>{l}</small>
+              <b><CountUp value={v} /></b>
+            </div>
+          ))}
+        </div>
+
         <div className="chartbox">
-          <div className="legend"><span><i style={{ background: '#8E2A4D' }} />Current period</span><span><i style={{ background: '#2B3A4F' }} />Previous period</span></div>
+          <div className="legend">
+            <span><i style={{ background: '#8E2A4D' }} />Current period</span>
+            <span><i style={{ background: '#2B3A4F' }} />Previous period</span>
+          </div>
           <LineChart key={tab} a={series[tab]} b={prev} />
         </div>
-        <table className="tbl"><tbody>{rowSets[tab].map(([l, s], i) => <tr key={l}><td>{l}</td><td style={{ textAlign: 'right' }}><span className={`tag${i === 2 ? ' w' : ''}`}>{s}</span></td></tr>)}</tbody></table>
+
+        <table className="tbl">
+          <tbody>
+            {rowSets[tab].map(([l, s], i) => (
+              <tr key={l}>
+                <td>{l}</td>
+                <td style={{ textAlign: 'right' }}>
+                  <span className={`tag${i === 2 ? ' w' : ''}`}>{s}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )
 }
+
 
 export function Donut({ parts }: { parts: [number, string][] }) {
   const R = 40, C = 2 * Math.PI * R, cols = ['#8E2A4D', '#2B3A4F', '#B8C2CF']
