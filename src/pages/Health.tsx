@@ -1,12 +1,21 @@
 
 import { useEffect, useState } from 'react'
-import { Btn, Cards, CountUp, Cta, Dash, Hero, HealthVisual, Section, Split, Steps } from '../components'
+import {
+  Btn,
+  Cards,
+  CountUp,
+  Cta,
+  Dash,
+  Hero,
+  Section,
+  Steps
+} from '../components'
 import { L, O } from '../paths'
 import { Link } from 'react-router-dom'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 
-// NEW: Company type
 type Company = {
   id: number | string
   company_name: string
@@ -43,11 +52,8 @@ function formatAmount(value: number | null | undefined): string {
 }
 
 export default function Health() {
-
-  // NEW: Company-related states
   const [companies, setCompanies] = useState<Company[]>([])
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('')
-
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [companyLoading, setCompanyLoading] = useState(true)
 
   const [metrics, setMetrics] = useState<Metrics>(initialMetrics)
@@ -55,49 +61,57 @@ export default function Health() {
   const [error, setError] = useState('')
   const [lastUpdated, setLastUpdated] = useState('')
 
-  // NEW: Fetch available companies from backend
+  // Fetch available companies
   useEffect(() => {
+    const controller = new AbortController()
+
     async function loadCompanies() {
       try {
         setCompanyLoading(true)
+        setError('')
 
-        const response = await fetch(`${API_BASE_URL}/api/companies`)
+        const response = await fetch(`${API_BASE_URL}/api/companies`, {
+          signal: controller.signal
+        })
+
         const result = await response.json()
 
         if (!response.ok || !result.success) {
           throw new Error(result.message || 'Unable to fetch companies')
         }
 
-        setCompanies(result.companies)
+        const availableCompanies: Company[] = result.companies || []
 
-        // Automatically select the first available company
-        if (result.companies.length > 0) {
-          setSelectedCompanyId(String(result.companies[0].id))
+        setCompanies(availableCompanies)
+
+        if (availableCompanies.length > 0) {
+          setSelectedCompanyId(String(availableCompanies[0].id))
         } else {
-          setError('No companies found in the database')
+          setError('No companies found.')
+          setMetrics(initialMetrics)
           setLoading(false)
         }
-
       } catch (err) {
-        console.error('Company fetch error:', err)
+        if (err instanceof Error && err.name === 'AbortError') return
 
         setError(
           err instanceof Error ? err.message : 'Unable to load companies'
         )
-
         setLoading(false)
-
       } finally {
-        setCompanyLoading(false)
+        if (!controller.signal.aborted) {
+          setCompanyLoading(false)
+        }
       }
     }
 
     loadCompanies()
+
+    return () => controller.abort()
   }, [])
 
-  // CHANGED: Fetch reports whenever selected company changes
+  // Fetch financial reports whenever selected company changes
   useEffect(() => {
-
     if (!selectedCompanyId) return
 
     const controller = new AbortController()
@@ -109,14 +123,16 @@ export default function Health() {
         setLastUpdated('')
         setMetrics(initialMetrics)
 
+        const companyQuery = `company_id=${encodeURIComponent(selectedCompanyId)}`
+
         const urls = [
-          `${API_BASE_URL}/api/financial/balance-sheet?company_id=${selectedCompanyId}`,
-          `${API_BASE_URL}/api/financial/profit-loss?company_id=${selectedCompanyId}`,
-          `${API_BASE_URL}/api/financial/cash-flow?company_id=${selectedCompanyId}`
+          `${API_BASE_URL}/api/financial/balance-sheet?${companyQuery}`,
+          `${API_BASE_URL}/api/financial/profit-loss?${companyQuery}`,
+          `${API_BASE_URL}/api/financial/cash-flow?${companyQuery}`
         ]
 
         const responses = await Promise.all(
-          urls.map(async (url) => {
+          urls.map(async url => {
             const response = await fetch(url, {
               signal: controller.signal
             })
@@ -124,16 +140,20 @@ export default function Health() {
             const result = await response.json()
 
             if (!response.ok || !result.success) {
-              throw new Error(result.message || 'Unable to fetch financial reports')
+              throw new Error(
+                result.message || 'Unable to fetch financial reports'
+              )
             }
 
             return result
           })
         )
 
-        const [balanceSheetResponse, profitLossResponse, cashFlowResponse] = responses
+        if (controller.signal.aborted) return
 
-        // Extract actual report data stored in PostgreSQL
+        const [balanceSheetResponse, profitLossResponse, cashFlowResponse] =
+          responses
+
         const balanceSheet = balanceSheetResponse.data?.data ?? {}
         const profitLoss = profitLossResponse.data?.data ?? {}
         const cashFlow = cashFlowResponse.data?.data ?? {}
@@ -147,24 +167,19 @@ export default function Health() {
           cash: formatAmount(cashFlow.closing)
         })
 
-        // Find the most recently fetched report
         const dates = responses
           .map(report => report.fetched_at)
           .filter(Boolean)
           .map(date => new Date(date).getTime())
+          .filter(date => Number.isFinite(date))
 
         if (dates.length > 0) {
           setLastUpdated(
             new Date(Math.max(...dates)).toLocaleString('en-IN')
           )
         }
-
       } catch (err) {
-
-        // NEW: Ignore errors caused by switching companies
-        if (err instanceof Error && err.name === 'AbortError') {
-          return
-        }
+        if (err instanceof Error && err.name === 'AbortError') return
 
         console.error('Financial report error:', err)
 
@@ -173,7 +188,6 @@ export default function Health() {
             ? err.message
             : 'Unable to load financial reports'
         )
-
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false)
@@ -183,19 +197,17 @@ export default function Health() {
 
     loadFinancialReports()
 
-    // NEW: Cancel previous request if company selection changes
     return () => controller.abort()
-
   }, [selectedCompanyId])
 
   const kp: [string, string, string][] = [
-  ['Revenue', metrics.revenue, 'Profit & Loss'],
-  ['Expenses', metrics.expenses, 'Profit & Loss'],
-  ['Net Profit', metrics.netProfit, 'Profit & Loss'],
-  ['Total Assets', metrics.assets, 'Balance Sheet'],
-  ['Total Liabilities', metrics.liabilities, 'Balance Sheet'],
-  ['Cash Position', metrics.cash, 'Cash Flow']
-]
+    ['Revenue', metrics.revenue, 'Profit & Loss'],
+    ['Expenses', metrics.expenses, 'Profit & Loss'],
+    ['Net Profit', metrics.netProfit, 'Profit & Loss'],
+    ['Total Assets', metrics.assets, 'Balance Sheet'],
+    ['Total Liabilities', metrics.liabilities, 'Balance Sheet'],
+    ['Cash Position', metrics.cash, 'Cash Flow']
+  ]
 
   return (
     <>
@@ -222,12 +234,14 @@ export default function Health() {
         title="Financial overview"
         sub="Financial figures retrieved from your saved company reports."
       >
-
-        {/* NEW: Company dropdown */}
         <div style={{ marginBottom: '20px' }}>
           <label
             htmlFor="company-select"
-            style={{ display: 'block', marginBottom: '8px', fontWeight: 600 }}
+            style={{
+              display: 'block',
+              marginBottom: '8px',
+              fontWeight: 600
+            }}
           >
             Select Company
           </label>
@@ -235,7 +249,7 @@ export default function Health() {
           <select
             id="company-select"
             value={selectedCompanyId}
-            onChange={(e) => setSelectedCompanyId(e.target.value)}
+            onChange={e => setSelectedCompanyId(e.target.value)}
             disabled={companyLoading || companies.length === 0}
             style={{
               padding: '10px',
@@ -246,10 +260,16 @@ export default function Health() {
               fontSize: '14px'
             }}
           >
-            {companyLoading && <option value="">Loading companies...</option>}
+            {companyLoading && (
+              <option value="">Loading companies...</option>
+            )}
+
+            {!companyLoading && companies.length === 0 && (
+              <option value="">No companies available</option>
+            )}
 
             {companies.map(company => (
-              <option key={company.id} value={company.id}>
+              <option key={company.id} value={String(company.id)}>
                 {company.company_name}
               </option>
             ))}
@@ -264,55 +284,61 @@ export default function Health() {
           </p>
         )}
 
-       <div className="grid c3">
-  {kp.map(([label, value, report]) => (
-    <div className="card" key={label}>
-      <small style={{ color: '#4A5565' }}>
-        {label}
-      </small>
+        <div className="grid c3">
+          {kp.map(([label, value, report]) => (
+            <div className="card" key={label}>
+              <small style={{ color: '#4A5565' }}>
+                {label}
+              </small>
 
-      <div
-        style={{
-          font: "700 28px 'Bricolage Grotesque',sans-serif",
-          margin: '6px 0'
-        }}
-      >
-        <CountUp value={value} />
-      </div>
+              <div
+                style={{
+                  font: "700 28px 'Bricolage Grotesque',sans-serif",
+                  margin: '6px 0'
+                }}
+              >
+                <CountUp value={value} />
+              </div>
 
-      <span
-        className="tag"
-        style={{
-          background:
-            report === 'Profit & Loss'
-              ? '#E5F0FF'
-              : report === 'Balance Sheet'
-                ? '#E3F5EC'
-                : '#FFF0DF',
-          color:
-            report === 'Profit & Loss'
-              ? '#245DA8'
-              : report === 'Balance Sheet'
-                ? '#23734D'
-                : '#A65B16'
-        }}
-      >
-        {report}
-      </span>
-    </div>
-  ))}
-</div>
+              <span
+                className="tag"
+                style={{
+                  background:
+                    report === 'Profit & Loss'
+                      ? '#E5F0FF'
+                      : report === 'Balance Sheet'
+                        ? '#E3F5EC'
+                        : '#FFF0DF',
+                  color:
+                    report === 'Profit & Loss'
+                      ? '#245DA8'
+                      : report === 'Balance Sheet'
+                        ? '#23734D'
+                        : '#A65B16'
+                }}
+              >
+                {report}
+              </span>
+            </div>
+          ))}
+        </div>
 
         {lastUpdated && (
-          <p style={{ color: '#687780', fontSize: '13px', marginTop: '16px' }}>
+          <p style={{
+            color: '#687780',
+            fontSize: '13px',
+            marginTop: '16px'
+          }}>
             Last updated: {lastUpdated}
           </p>
         )}
       </Section>
 
-     
-
-      <Section tint title="Financial insights" sub="Understand different areas of financial performance.">
+      <Section
+        tint
+        title="Financial insights"
+        sub="Understand different areas of financial performance."
+      >
         <Cards
           items={[
             { t: 'Liquidity', d: 'Can the business meet short-term obligations?' },
@@ -324,157 +350,153 @@ export default function Health() {
         />
       </Section>
 
-      
-
-<Section
-  title="Financial Reports"
-  sub="Your business financial statements, all in one place."
->
-  <div style={{
-    width: '100%',
-    marginTop: '28px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '18px'
-  }}>
-    {[
-      {
-        icon: '◫',
-        title: 'Balance Sheet',
-        description: 'Assets, liabilities and equity',
-        tag: 'FINANCIAL POSITION',
-        path: '/financial-reports/balance-sheet'
-      },
-      {
-        icon: '▥',
-        title: 'Profit & Loss',
-        description: 'Revenue, expenses and profitability',
-        tag: 'BUSINESS PERFORMANCE',
-        path: '/financial-reports/profit-loss'
-      },
-      {
-        icon: '◉',
-        title: 'Cash Flow',
-        description: 'Cash movement and liquidity',
-        tag: 'CASH MOVEMENT',
-        path: '/financial-reports/cash-flow'
-      }
-    ].map(report => (
-      <div
-        key={report.title}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '24px',
-          width: '100%',
-          minHeight: '125px',
-          padding: '26px 32px',
-          boxSizing: 'border-box',
-          background: '#FFFFFF',
-          border: '1px solid #F0E4EB',
-          borderRadius: '16px',
-          boxShadow: '0 4px 16px rgba(80, 25, 55, 0.045)',
-          transition: 'all 0.2s ease'
-        }}
-        onMouseEnter={e => {
-          e.currentTarget.style.borderColor = '#D98AB4'
-          e.currentTarget.style.transform = 'translateY(-3px)'
-          e.currentTarget.style.boxShadow =
-            '0 9px 24px rgba(192, 38, 120, 0.10)'
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.borderColor = '#F0E4EB'
-          e.currentTarget.style.transform = 'translateY(0)'
-          e.currentTarget.style.boxShadow =
-            '0 4px 16px rgba(80, 25, 55, 0.045)'
-        }}
+      <Section
+        title="Financial Reports"
+        sub="Your business financial statements, all in one place."
       >
         <div style={{
+          width: '100%',
+          marginTop: '28px',
           display: 'flex',
-          alignItems: 'center',
-          gap: '24px',
-          minWidth: 0
+          flexDirection: 'column',
+          gap: '18px'
         }}>
-          <div style={{
-            width: '68px',
-            height: '68px',
-            minWidth: '68px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '16px',
-            background: '#FBEAF2',
-            color: '#C02678',
-            fontSize: '34px',
-            fontWeight: 600
-          }}>
-            {report.icon}
-          </div>
+          {[
+            {
+              icon: '◫',
+              title: 'Balance Sheet',
+              description: 'Assets, liabilities and equity',
+              tag: 'FINANCIAL POSITION',
+              path: '/financial-reports/balance-sheet'
+            },
+            {
+              icon: '▥',
+              title: 'Profit & Loss',
+              description: 'Revenue, expenses and profitability',
+              tag: 'BUSINESS PERFORMANCE',
+              path: '/financial-reports/profit-loss'
+            },
+            {
+              icon: '◉',
+              title: 'Cash Flow',
+              description: 'Cash movement and liquidity',
+              tag: 'CASH MOVEMENT',
+              path: '/financial-reports/cash-flow'
+            }
+          ].map(report => (
+            <div
+              key={report.title}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '24px',
+                width: '100%',
+                minHeight: '125px',
+                padding: '26px 32px',
+                boxSizing: 'border-box',
+                background: '#FFFFFF',
+                border: '1px solid #F0E4EB',
+                borderRadius: '16px',
+                boxShadow: '0 4px 16px rgba(80, 25, 55, 0.045)',
+                transition: 'all 0.2s ease'
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.borderColor = '#D98AB4'
+                e.currentTarget.style.transform = 'translateY(-3px)'
+                e.currentTarget.style.boxShadow =
+                  '0 9px 24px rgba(192, 38, 120, 0.10)'
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.borderColor = '#F0E4EB'
+                e.currentTarget.style.transform = 'translateY(0)'
+                e.currentTarget.style.boxShadow =
+                  '0 4px 16px rgba(80, 25, 55, 0.045)'
+              }}
+            >
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '24px',
+                minWidth: 0
+              }}>
+                <div style={{
+                  width: '68px',
+                  height: '68px',
+                  minWidth: '68px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '16px',
+                  background: '#FBEAF2',
+                  color: '#C02678',
+                  fontSize: '34px',
+                  fontWeight: 600
+                }}>
+                  {report.icon}
+                </div>
 
-          <div>
-            <div style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              letterSpacing: '1.3px',
-              color: '#C02678',
-              marginBottom: '8px'
-            }}>
-              {report.tag}
+                <div>
+                  <div style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    letterSpacing: '1.3px',
+                    color: '#C02678',
+                    marginBottom: '8px'
+                  }}>
+                    {report.tag}
+                  </div>
+
+                  <h3 style={{
+                    margin: '0 0 8px',
+                    fontSize: '22px',
+                    fontWeight: 700,
+                    color: '#172A3A'
+                  }}>
+                    {report.title}
+                  </h3>
+
+                  <p style={{
+                    margin: 0,
+                    fontSize: '15px',
+                    color: '#687780'
+                  }}>
+                    {report.description}
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                to={`${report.path}?company_id=${encodeURIComponent(selectedCompanyId)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  padding: '15px 28px',
+                  borderRadius: '9px',
+                  background: '#C02678',
+                  color: '#FFFFFF',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  transition: 'background 0.2s ease'
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = '#991B5B'
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = '#C02678'
+                }}
+              >
+                View <span>↗</span>
+              </Link>
             </div>
-
-            <h3 style={{
-              margin: '0 0 8px',
-              fontSize: '22px',
-              fontWeight: 700,
-              color: '#172A3A'
-            }}>
-              {report.title}
-            </h3>
-
-            <p style={{
-              margin: 0,
-              fontSize: '15px',
-              color: '#687780'
-            }}>
-              {report.description}
-            </p>
-          </div>
+          ))}
         </div>
-
-        <Link
-          to={report.path}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '10px',
-            padding: '15px 28px',
-            borderRadius: '9px',
-            background: '#C02678',
-            color: '#FFFFFF',
-            fontSize: '14px',
-            fontWeight: 600,
-            textDecoration: 'none',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-            transition: 'background 0.2s ease'
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.background = '#991B5B'
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.background = '#C02678'
-          }}
-        >
-          View <span>↗</span>
-        </Link>
-      </div>
-    ))}
-  </div>
-</Section>
-
-
+      </Section>
 
       <Section tint title="How Credit OS helps">
         <Steps

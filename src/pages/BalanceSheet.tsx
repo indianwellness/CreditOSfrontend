@@ -1,5 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import ClientSelector from '../ClientSelector'
 import type { ReactNode } from 'react'
 
 type RawItem = Record<string, unknown>
@@ -27,8 +29,6 @@ type BalanceSheetData = {
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
-
-const COMPANY_ID = '1'
 
 function getAmount(item: RawItem): number | null {
   const keys = ['amount', 'closing_balance', 'balance', 'value', 'total']
@@ -306,58 +306,83 @@ function PrintRows({
 }
 
 export default function BalanceSheet() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const companyId = searchParams.get('company_id') ?? ''
+
+  const handleCompanyChange = (id: string) => {
+    const next = new URLSearchParams(searchParams)
+
+    if (id) {
+      next.set('company_id', id)
+    } else {
+      next.delete('company_id')
+    }
+
+    setSearchParams(next)
+  }
+
   const [report, setReport] = useState<BalanceSheetData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
 
     async function fetchReport() {
+      if (!companyId) {
+        setReport(null)
+        setError('')
+        setLoading(false)
+        return
+      }
+
       try {
         setLoading(true)
         setError('')
+        setReport(null)
 
         const response = await fetch(
-          `${API_BASE_URL}/api/financial/balance-sheet?company_id=${COMPANY_ID}`
+          `${API_BASE_URL}/api/financial/balance-sheet?company_id=${encodeURIComponent(companyId)}`,
+          { signal: controller.signal }
         )
 
-        if (!response.ok) {
-          throw new Error(`Server returned ${response.status}`)
+        const result = await response.json()
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || 'Unable to fetch Balance Sheet.'
+          )
         }
 
-        const result = await response.json()
         const actualReport = result?.data?.data
 
-        if (!result.success || !actualReport) {
-          throw new Error(
-            result.message || 'Balance Sheet data was not found.'
-          )
+        if (!actualReport) {
+          throw new Error('Balance Sheet data was not found.')
         }
 
-        if (active) {
-          setReport(actualReport as BalanceSheetData)
-        }
+        setReport(actualReport as BalanceSheetData)
       } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load the report.'
-          )
+        if (err instanceof Error && err.name === 'AbortError') {
+          return
         }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load the report.'
+        )
       } finally {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
     fetchReport()
 
-    return () => {
-      active = false
-    }
-  }, [])
+    return () => controller.abort()
+  }, [companyId])
 
   const assets = useMemo(
     () => normalizeItems(report?.assets),
@@ -431,6 +456,20 @@ export default function BalanceSheet() {
     window.print()
   }
 
+  /* SHOW CLIENT SELECTION WHEN NO CLIENT IS IN THE URL */
+
+  if (!companyId) {
+    return (
+      <div className="bs-message">
+        <ClientSelector
+          value={companyId}
+          onChange={handleCompanyChange}
+          modal
+        />
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div className="bs-message">
@@ -446,6 +485,11 @@ export default function BalanceSheet() {
       <div className="bs-message">
         <h3>Unable to load Balance Sheet</h3>
         <p>{error || 'No report data is available.'}</p>
+
+        <ClientSelector
+          value={companyId}
+          onChange={handleCompanyChange}
+        />
 
         <button
           className="bs-primary-button"
@@ -475,15 +519,11 @@ export default function BalanceSheet() {
             box-sizing: border-box;
           }
 
-          /* KEEP THIS PAGE NARROWER */
-
           .bs-container {
             width: 100%;
             max-width: 1250px;
             margin: 0 auto;
           }
-
-          /* HEADER */
 
           .bs-header {
             display: flex;
@@ -521,8 +561,6 @@ export default function BalanceSheet() {
             font-size: 14px;
             margin-top: 8px;
           }
-
-          /* EXPORT */
 
           .bs-export-wrap {
             position: relative;
@@ -582,8 +620,6 @@ export default function BalanceSheet() {
             color: #a91d64;
           }
 
-          /* THREE SUMMARY CARDS */
-
           .bs-summary {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -605,30 +641,26 @@ export default function BalanceSheet() {
               box-shadow .22s ease;
           }
 
-         /* HOVER EFFECT — ONLY THE THREE SUMMARY CARDS */
+          .bs-page .bs-summary-card {
+            border: 2px solid #e5e1ea;
+            transition: border-color .25s ease, box-shadow .25s ease,
+              transform .25s ease;
+          }
 
-.bs-page .bs-summary-card {
-  border: 2px solid #e5e1ea;
-  transition: border-color .25s ease, box-shadow .25s ease,
-    transform .25s ease;
-}
+          .bs-page .bs-summary-card:hover {
+            border-color: #c02675;
+            transform: translateY(-4px);
+            box-shadow: 0 12px 25px rgba(192, 38, 117, .16);
+          }
 
-.bs-page .bs-summary-card:hover {
-  border-color: #c02675;
-  transform: translateY(-4px);
-  box-shadow: 0 12px 25px rgba(192, 38, 117, .16);
-}
-
-/* NO HOVER EFFECT ON OTHER REPORT SECTIONS */
-
-.bs-page .bs-panel:hover,
-.bs-page .bs-profit-panel:hover,
-.bs-page .bs-section:hover,
-.bs-page .bs-profit-item:hover {
-  border-color: #e5e1ea;
-  transform: none;
-  box-shadow: 0 5px 18px rgba(40, 30, 60, .04);
-}
+          .bs-page .bs-panel:hover,
+          .bs-page .bs-profit-panel:hover,
+          .bs-page .bs-section:hover,
+          .bs-page .bs-profit-item:hover {
+            border-color: #e5e1ea;
+            transform: none;
+            box-shadow: 0 5px 18px rgba(40, 30, 60, .04);
+          }
 
           .bs-card-top {
             display: flex;
@@ -708,8 +740,6 @@ export default function BalanceSheet() {
             line-height: 1.5;
             margin: 10px 0 0;
           }
-
-          /* ASSETS AND LIABILITIES */
 
           .bs-content {
             display: grid;
@@ -852,8 +882,6 @@ export default function BalanceSheet() {
             font-weight: 800;
           }
 
-          /* PROFIT & LOSS */
-
           .bs-profit-panel {
             margin-top: 22px;
             background: #fff;
@@ -934,8 +962,6 @@ export default function BalanceSheet() {
             overflow-wrap: anywhere;
           }
 
-          /* LOADING AND ERROR */
-
           .bs-message {
             min-height: 55vh;
             display: flex;
@@ -974,13 +1000,9 @@ export default function BalanceSheet() {
             to { transform: rotate(360deg); }
           }
 
-          /* PRINT DOCUMENT - HIDDEN ON WEBSITE */
-
           .bs-print-document {
             display: none;
           }
-
-          /* RESPONSIVE */
 
           @media (max-width: 900px) {
             .bs-content {
@@ -1034,8 +1056,6 @@ export default function BalanceSheet() {
               font-size: 12px;
             }
           }
-
-          /* PDF: SHOW ONLY THE SEPARATE REPORT */
 
           @media print {
             @page {
@@ -1239,7 +1259,12 @@ export default function BalanceSheet() {
         `}</style>
 
         <div className="bs-container">
-          {/* PAGE HEADER */}
+          <div style={{ marginBottom: 22 }}>
+            <ClientSelector
+              value={companyId}
+              onChange={handleCompanyChange}
+            />
+          </div>
 
           <header className="bs-header">
             <div>
@@ -1266,7 +1291,7 @@ export default function BalanceSheet() {
                 onClick={() => setExportOpen(!exportOpen)}
                 type="button"
               >
-                 Export 
+                Export
               </button>
 
               {exportOpen && (
@@ -1282,8 +1307,6 @@ export default function BalanceSheet() {
               )}
             </div>
           </header>
-
-          {/* ONLY THESE THREE CARDS HAVE HOVER EFFECT */}
 
           <div className="bs-summary">
             <SummaryCard
@@ -1316,8 +1339,6 @@ export default function BalanceSheet() {
               }
             />
           </div>
-
-          {/* ASSETS AND LIABILITIES */}
 
           <div className="bs-content">
             <section className="bs-panel">
@@ -1355,14 +1376,12 @@ export default function BalanceSheet() {
             </section>
           </div>
 
-          {/* PROFIT & LOSS */}
-
           {profitLoss && (
             <section className="bs-profit-panel">
               <div className="bs-profit-heading">
                 <h2 className="bs-profit-title">
                   <span>₹</span>
-                  Profit & Loss
+                  Profit &amp; Loss
                 </h2>
 
                 <div>
@@ -1371,7 +1390,7 @@ export default function BalanceSheet() {
                   </div>
 
                   <div className="bs-profit-subtitle">
-                    Total Profit & Loss
+                    Total Profit &amp; Loss
                   </div>
                 </div>
               </div>
@@ -1379,7 +1398,7 @@ export default function BalanceSheet() {
               <div className="bs-profit-grid">
                 <div className="bs-profit-item">
                   <div className="bs-profit-item-label">
-                    Opening Profit & Loss
+                    Opening Profit &amp; Loss
                   </div>
 
                   <div className="bs-profit-item-value">
@@ -1389,7 +1408,7 @@ export default function BalanceSheet() {
 
                 <div className="bs-profit-item">
                   <div className="bs-profit-item-label">
-                    Current Period Profit & Loss
+                    Current Period Profit &amp; Loss
                   </div>
 
                   <div className="bs-profit-item-value">
@@ -1401,8 +1420,6 @@ export default function BalanceSheet() {
           )}
         </div>
       </main>
-
-      {/* SEPARATE PDF DOCUMENT: NOT VISIBLE ON THE WEBSITE */}
 
       <div className="bs-print-document">
         <div className="bs-print-header">
@@ -1481,13 +1498,13 @@ export default function BalanceSheet() {
         {profitLoss && (
           <section className="bs-print-profit">
             <div className="bs-print-profit-title">
-              PROFIT & LOSS SUMMARY
+              PROFIT &amp; LOSS SUMMARY
             </div>
 
             <div className="bs-print-profit-grid">
               <div className="bs-print-profit-item">
                 <div className="bs-print-profit-label">
-                  Opening Profit & Loss
+                  Opening Profit &amp; Loss
                 </div>
                 <div className="bs-print-profit-value">
                   {formatINR(profitLoss.opening)}
@@ -1496,7 +1513,7 @@ export default function BalanceSheet() {
 
               <div className="bs-print-profit-item">
                 <div className="bs-print-profit-label">
-                  Current Period Profit & Loss
+                  Current Period Profit &amp; Loss
                 </div>
                 <div className="bs-print-profit-value">
                   {formatINR(profitLoss.current_period)}
@@ -1505,7 +1522,7 @@ export default function BalanceSheet() {
 
               <div className="bs-print-profit-item">
                 <div className="bs-print-profit-label">
-                  Total Profit & Loss
+                  Total Profit &amp; Loss
                 </div>
                 <div className="bs-print-profit-value">
                   {formatINR(profitLoss.total)}

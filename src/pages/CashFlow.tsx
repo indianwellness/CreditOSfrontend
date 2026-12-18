@@ -1,5 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import ClientSelector from '../ClientSelector'
 
 type RawItem = Record<string, unknown>
 
@@ -36,8 +38,6 @@ type CashFlowData = {
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
-
-const COMPANY_ID = '1'
 
 function formatINR(value?: number | null) {
   if (value === undefined || value === null || !Number.isFinite(value)) return '—'
@@ -92,15 +92,17 @@ function escapeCSV(value: string) {
 function normalizeGroups(items: unknown) {
   if (!Array.isArray(items)) return []
 
-  return items.filter(
-    (item): item is RawItem =>
-      typeof item === 'object' && item !== null
-  ).map(item => ({
-    name: String(item.name ?? 'Unnamed group'),
-    amount: typeof item.amount === 'number'
-      ? item.amount
-      : Number(item.amount) || 0,
-  }))
+  return items
+    .filter(
+      (item): item is RawItem =>
+        typeof item === 'object' && item !== null
+    )
+    .map(item => ({
+      name: String(item.name ?? 'Unnamed group'),
+      amount: typeof item.amount === 'number'
+        ? item.amount
+        : Number(item.amount) || 0,
+    }))
 }
 
 function SummaryCard({
@@ -294,21 +296,45 @@ function GroupSection({
 }
 
 export default function CashFlow() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const companyId = searchParams.get('company_id') ?? ''
+
+  const handleCompanyChange = (id: string) => {
+    const next = new URLSearchParams(searchParams)
+
+    if (id) {
+      next.set('company_id', id)
+    } else {
+      next.delete('company_id')
+    }
+
+    setSearchParams(next)
+  }
+
   const [report, setReport] = useState<CashFlowData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
 
     async function fetchReport() {
+      if (!companyId) {
+        setReport(null)
+        setError('')
+        setLoading(false)
+        return
+      }
+
       try {
         setLoading(true)
         setError('')
+        setReport(null)
 
         const response = await fetch(
-          `${API_BASE_URL}/api/financial/cash-flow?company_id=${COMPANY_ID}`
+          `${API_BASE_URL}/api/financial/cash-flow?company_id=${encodeURIComponent(companyId)}`,
+          { signal: controller.signal }
         )
 
         if (!response.ok) {
@@ -322,24 +348,26 @@ export default function CashFlow() {
           throw new Error(result.message || 'Cash Flow data was not found.')
         }
 
-        if (active) setReport(actualReport as CashFlowData)
+        setReport(actualReport as CashFlowData)
       } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error ? err.message : 'Unable to load Cash Flow.'
-          )
-        }
+        if (err instanceof Error && err.name === 'AbortError') return
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load the Cash Flow report.'
+        )
       } finally {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
     fetchReport()
 
-    return () => {
-      active = false
-    }
-  }, [])
+    return () => controller.abort()
+  }, [companyId])
 
   const months = useMemo(
     () => report?.months ?? [],
@@ -417,6 +445,18 @@ export default function CashFlow() {
     window.print()
   }
 
+  if (!companyId) {
+    return (
+      <div className="cf-message">
+        <ClientSelector
+          value={companyId}
+          onChange={handleCompanyChange}
+          modal
+        />
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div className="cf-message">
@@ -432,6 +472,10 @@ export default function CashFlow() {
       <div className="cf-message">
         <h3>Unable to load Cash Flow</h3>
         <p>{error || 'No report data is available.'}</p>
+        <ClientSelector
+          value={companyId}
+          onChange={handleCompanyChange}
+        />
         <button
           className="cf-retry"
           onClick={() => window.location.reload()}
@@ -774,7 +818,6 @@ export default function CashFlow() {
           .cf-account-values strong { font-size:14px; color:#343242; overflow-wrap:anywhere; }
 
           .cf-message { min-height:55vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#777487; padding:25px; }
-          .cf-message h3 { color:#292638; }
           .cf-loader { width:36px; height:36px; border:3px solid #f2d6e5; border-top-color:#c02675; border-radius:50%; animation:cf-spin .8s linear infinite; }
           @keyframes cf-spin { to { transform:rotate(360deg); } }
           .cf-retry { border:0; background:#c02675; color:white; padding:12px 20px; border-radius:9px; cursor:pointer; font-weight:700; }
@@ -834,6 +877,13 @@ export default function CashFlow() {
         `}</style>
 
         <div className="cf-container">
+          <div style={{ marginBottom: 22 }}>
+            <ClientSelector
+              value={companyId}
+              onChange={handleCompanyChange}
+            />
+          </div>
+
           <header className="cf-header">
             <div>
               <div className="cf-eyebrow">Financial Reports</div>
@@ -1005,7 +1055,10 @@ export default function CashFlow() {
         <table className="cf-print-table">
           <tbody>
             {outflowGroups.map(item => (
-              <tr key={item.name}><td>{item.name}</td><td>{formatINR(item.amount)}</td></tr>
+              <tr key={item.name}>
+                <td>{item.name}</td>
+                <td>{formatINR(item.amount)}</td>
+              </tr>
             ))}
           </tbody>
         </table>

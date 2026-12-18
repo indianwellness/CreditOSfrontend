@@ -1,5 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import ClientSelector from '../ClientSelector'
 
 type RawItem = Record<string, unknown>
 
@@ -35,8 +37,6 @@ type ProfitLossData = {
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
-
-const COMPANY_ID = '1'
 
 function getAmount(item: RawItem): number | null {
   for (const key of ['amount', 'closing_balance', 'balance', 'value', 'total']) {
@@ -191,24 +191,50 @@ function ReportSection({
 }
 
 export default function ProfitLoss() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const companyId = searchParams.get('company_id') ?? ''
+
+  const handleCompanyChange = (id: string) => {
+    const next = new URLSearchParams(searchParams)
+
+    if (id) {
+      next.set('company_id', id)
+    } else {
+      next.delete('company_id')
+    }
+
+    setSearchParams(next)
+  }
+
   const [report, setReport] = useState<ProfitLossData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
 
     async function fetchReport() {
+      if (!companyId) {
+        setReport(null)
+        setError('')
+        setLoading(false)
+        return
+      }
+
       try {
         setLoading(true)
         setError('')
+        setReport(null)
 
         const response = await fetch(
-          `${API_BASE_URL}/api/financial/profit-loss?company_id=${COMPANY_ID}`
+          `${API_BASE_URL}/api/financial/profit-loss?company_id=${encodeURIComponent(companyId)}`,
+          { signal: controller.signal }
         )
 
-        if (!response.ok) throw new Error(`Server returned ${response.status}`)
+        if (!response.ok) {
+          throw new Error(`Server returned ${response.status}`)
+        }
 
         const result = await response.json()
         const actualReport = result?.data?.data
@@ -217,19 +243,26 @@ export default function ProfitLoss() {
           throw new Error(result.message || 'Profit & Loss data was not found.')
         }
 
-        if (active) setReport(actualReport as ProfitLossData)
+        setReport(actualReport as ProfitLossData)
       } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Unable to load the report.')
-        }
+        if (err instanceof Error && err.name === 'AbortError') return
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load the report.'
+        )
       } finally {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
     fetchReport()
-    return () => { active = false }
-  }, [])
+
+    return () => controller.abort()
+  }, [companyId])
 
   const tradingIncome = useMemo(() => normalizeItems(report?.trading?.income), [report])
   const tradingExpense = useMemo(() => normalizeItems(report?.trading?.expense), [report])
@@ -276,11 +309,23 @@ export default function ProfitLoss() {
     window.print()
   }
 
+  if (!companyId) {
+    return (
+      <div className="pl-message">
+        <ClientSelector
+          value={companyId}
+          onChange={handleCompanyChange}
+          modal
+        />
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div className="pl-message">
         <div className="pl-loader" />
-        <h3>Loading Profit & Loss</h3>
+        <h3>Loading Profit &amp; Loss</h3>
         <p>Please wait while we retrieve your financial data.</p>
       </div>
     )
@@ -289,8 +334,12 @@ export default function ProfitLoss() {
   if (error || !report) {
     return (
       <div className="pl-message">
-        <h3>Unable to load Profit & Loss</h3>
+        <h3>Unable to load Profit &amp; Loss</h3>
         <p>{error || 'No report data is available.'}</p>
+        <ClientSelector
+          value={companyId}
+          onChange={handleCompanyChange}
+        />
         <button className="pl-retry" onClick={() => window.location.reload()}>
           Try again
         </button>
@@ -385,6 +434,13 @@ export default function ProfitLoss() {
         `}</style>
 
         <div className="pl-container">
+          <div style={{ marginBottom: 22 }}>
+            <ClientSelector
+              value={companyId}
+              onChange={handleCompanyChange}
+            />
+          </div>
+
           <header className="pl-header">
             <div>
               <div className="pl-eyebrow">Financial Reports</div>
