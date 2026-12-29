@@ -52,7 +52,9 @@ export default function Home() {
           { t: 'Data privacy', d: 'Privacy and consent guide how information is used.' }, { t: 'Transparency', d: 'Clear information on how data is used and by whom.' }]} />
       </Section>
       <Cta title="Move Towards Smarter Financial Decisions with Credit OS." text="Understand your finances, explore financing and connect with lending partners.">
-        <Btn to={H}>Get Started</Btn><Btn to={P} v="s">Partner With Us</Btn></Cta>
+      <Btn to="/register/business">Get Started</Btn>
+      <Btn to={P} v="s">Partner With Us</Btn>
+      </Cta>
     </>
   )
 }

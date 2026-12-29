@@ -34,7 +34,9 @@ export default function ClientSelector({
 
         const response = await fetch(
           `${API_BASE_URL}/api/companies`,
-          { signal: controller.signal }
+          { credentials: 'include', 
+            signal: controller.signal 
+          }
         )
 
         const result = await response.json()

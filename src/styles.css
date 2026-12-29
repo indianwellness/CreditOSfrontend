@@ -162,6 +162,30 @@ button.floatcard{animation:rise .7s .9s both,bob 6s 1.7s ease-in-out infinite}
 .auth-alt .lk{margin-top:0}
 @media(max-width:960px){.auth-main{padding:36px 20px}}
 
+/*=========Registration role switch==========*/
+.register-switch{
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  margin: 18px 0;
+  background: #f3edf0;
+  border-radius: 10px;
+}
+.register-switch button{
+  flex: 1;
+  padding: 11px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #18212f;
+  font-weight: 600;
+  cursor: pointer;
+}
+.register-switch button.active {
+  background: #8E2A4D;
+  color: #fff;
+}
+
 /* =====================================================
    CREDIT OS - SHARED INTERACTIVE CARD EFFECT
    ===================================================== */

@@ -344,7 +344,9 @@ export default function BalanceSheet() {
 
         const response = await fetch(
           `${API_BASE_URL}/api/financial/balance-sheet?company_id=${encodeURIComponent(companyId)}`,
-          { signal: controller.signal }
+          { credentials: 'include',
+            signal: controller.signal 
+          }
         )
 
         const result = await response.json()

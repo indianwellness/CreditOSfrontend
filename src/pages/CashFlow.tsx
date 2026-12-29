@@ -334,7 +334,8 @@ export default function CashFlow() {
 
         const response = await fetch(
           `${API_BASE_URL}/api/financial/cash-flow?company_id=${encodeURIComponent(companyId)}`,
-          { signal: controller.signal }
+          { credentials: 'include',
+            signal: controller.signal }
         )
 
         if (!response.ok) {
