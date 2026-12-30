@@ -3,6 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useUI } from '../components'
 
 type AccountType = 'admin' | 'business'
+const EyeIcon = ({ off }: { off: boolean }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {off && <path d="M3 3l18 18" />}
+  </svg>
+)
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
@@ -16,6 +24,8 @@ export default function RegisterBusiness() {
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const [form, setForm] = useState({
     organizationName: '',
@@ -28,6 +38,14 @@ export default function RegisterBusiness() {
     password: '',
     confirmPassword: ''
   })
+  const passwordChecks = [
+    { label: 'At least 8 characters', valid: form.password.length >= 8 },
+    { label: 'One uppercase letter (A-Z)', valid: /[A-Z]/.test(form.password) },
+    { label: 'One lowercase letter (a-z)', valid: /[a-z]/.test(form.password) },
+    { label: 'One number (0-9)', valid: /[0-9]/.test(form.password) },
+    { label: 'One special character (!@#$%^&*)', valid: /[^A-Za-z0-9]/.test(form.password) }
+  ]
+  const isPasswordValid = passwordChecks.every(check => check.valid)
 
   const change = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -41,7 +59,10 @@ export default function RegisterBusiness() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-
+    if (!isPasswordValid) {
+    setError('Please meet all password requirements.')
+    return
+} 
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -210,50 +231,60 @@ export default function RegisterBusiness() {
           )}
 
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            minLength={8}
-            required
-            value={form.password}
-            onChange={change}
-          />
+<div className="password-wrapper">
+  <input id="password" name="password" required
+    type={showPassword ? 'text' : 'password'}
+    value={form.password} onChange={change} />
+  <button type="button" className="eye-btn"
+    aria-label={showPassword ? 'Hide password' : 'Show password'}
+    onClick={() => setShowPassword(prev => !prev)}>
+    <EyeIcon off={showPassword} />
+  </button>
+</div>
 
-          <label htmlFor="confirmPassword">
-            Confirm Password
-          </label>
-          <input
-            id="confirmPassword"
-            name="confirmPassword"
-            type="password"
-            minLength={8}
-            required
-            value={form.confirmPassword}
-            onChange={change}
-          />
+{form.password && (
+  <div className="password-checks">
+    {passwordChecks.map(check => (
+      <p key={check.label} style={{ color: check.valid ? 'green' : '#888' }}>
+        {check.valid ? '✓' : '○'} {check.label}
+      </p>
+    ))}
+  </div>
+)}
 
-          {error && (
-            <p style={{ color: '#c0392b', marginTop: 12 }}>
-              {error}
-            </p>
-          )}
+<label htmlFor="confirmPassword">Confirm Password</label>
+<div className="password-wrapper">
+  <input id="confirmPassword" name="confirmPassword" required
+    type={showConfirmPassword ? 'text' : 'password'}
+    value={form.confirmPassword} onChange={change} />
+  <button type="button" className="eye-btn"
+    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+    onClick={() => setShowConfirmPassword(prev => !prev)}>
+    <EyeIcon off={showConfirmPassword} />
+  </button>
+</div>
+     
+      {error && (
+        <p style={{ color: '#c0392b', marginTop: 12 }}>
+          {error}
+        </p>
+      )}
 
-          <button
-            className="btn p"
-            type="submit"
-            disabled={loading}
-          >
-            {loading ? 'Creating account...' : 'Create account'}
-          </button>
+      <button
+        className="btn p"
+        type="submit"
+        disabled={loading || !isPasswordValid}
+      >
+        {loading ? 'Creating account...' : 'Create account'}
+      </button>
 
-          <p className="auth-alt">
-            Already have an account?{' '}
-            <Link className="lk" to="/login">
-              Log in
-            </Link>
-          </p>
-        </form>
+      <p className="auth-alt">
+        Already have an account?{' '}
+        <Link className="lk" to="/login">
+          Log in
+        </Link>
+      </p>
+    </form>
       </div>
     </div>
   )

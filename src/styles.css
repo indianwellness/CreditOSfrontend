@@ -874,3 +874,21 @@ button.floatcard{animation:rise .7s .9s both,bob 6s 1.7s ease-in-out infinite}
     animation: none;
   }
 }
+  /* ===== Password fields ===== */
+.auth-form label { margin-top: 14px; }
+
+.password-wrapper { position: relative; }
+.password-wrapper input { padding-right: 48px; }
+.password-wrapper .eye-btn {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  display: flex; padding: 4px; border: none; background: none;
+  color: var(--muted); cursor: pointer;
+}
+.password-wrapper .eye-btn:hover { color: var(--wine); }
+
+.password-checks {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px;
+  margin-top: 8px; font-size: 12px;
+}
+.password-checks p { margin: 0; }
+
